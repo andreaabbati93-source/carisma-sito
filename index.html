@@ -79,7 +79,7 @@ a.s:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .card.ord{box-shadow:0 1px 3px rgba(0,0,0,.14)}.orow:active,.dh:active{opacity:.7}
 #std{padding:4px 14px;margin:6px 0}#std summary{font-size:14px;min-height:32px;display:flex;align-items:center}
 input:not([type=date]):not([type=time]):not([type=color]):not([type=checkbox]){padding-right:44px}
-#okb{position:fixed;z-index:50;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:50%;background:var(--ok);color:var(--bg);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+#okb{position:absolute;z-index:50;width:32px;height:32px;min-height:0;min-width:0;padding:0;border-radius:50%;background:var(--ok);color:var(--bg);font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 #okb[hidden]{display:none}
 .chev{font-size:22px;line-height:1;padding:0 2px}
 .day{min-height:58px}.inc{font-size:9px;line-height:1;color:var(--mut);font-weight:600}
@@ -360,6 +360,9 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 .vf .vta{min-height:44px}
 .vlab .todoadd .ttl3{text-align:center;font-family:Fraunces,Georgia,"Times New Roman",serif!important;font-style:normal!important;font-weight:600!important;font-size:19px!important}
 .vta{padding-right:44px}
+.ltr .trb{flex:none!important;width:46px;padding:0!important;font-size:17px!important;position:relative}.ltr .trb small{position:absolute;top:2px;right:3px;background:var(--ac);color:#fff;border-radius:99px;min-width:15px;height:15px;font-size:10px;line-height:15px;padding:0 3px}
+.trs{padding:6px 12px;margin-top:10px}.trr{gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:center}.trl{overflow-wrap:anywhere;font-size:15px}.trres{flex:none;min-height:38px;padding:0 12px;font-size:13px}
+.trs .orow{display:flex;align-items:center;gap:6px;width:100%}.trs .chev{margin-left:auto}
 </style>
 </head>
 <body>
@@ -395,7 +398,7 @@ const gnm=id=>(S.generi.find(g=>g.id==id)||{}).nome||"";
 const capLbl=z=>z.nome+(z.gid&&gnm(z.gid)?" - "+gnm(z.gid):"");
 let agid="",egid="",seeded2=false;
 const CAPI=["Giubbotto","Cappotto","Giacca","Blazer","Maglione","Felpa","Camicia","T-shirt","Top","Abito","Gonna","Pantaloni","Jeans","Leggings","Pigiama","Vestaglia","Body","Calze e collant","Boxer","Slip","Culotte","Reggiseno"];
-const S={clienti:[],marchi:[],capi:[],generi:[],vbrain:[],videe:[],ordini:[],sales:[],unpaid:[],events:[],todos:[],hours:null};
+const S={clienti:[],marchi:[],capi:[],generi:[],vbrain:[],videe:[],trash:[],ordini:[],sales:[],unpaid:[],events:[],todos:[],hours:null};
 let db=null,tab="cal",lt="clienti",err="",mo=0,sel=null,seeded=false,editId=null,dd={ord:false,ven:false};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -410,7 +413,21 @@ let tyOpen=false;
 const byName=(a,b)=>(a.nome||"").localeCompare(b.nome||"","it");
 const fdate=k=>new Date(k+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
 async function save(path,data){try{await db.doc(path).set(data)}catch(e){err="Salvataggio non riuscito. Controlla di avere accesso in modifica.";render()}}
-async function del(path){try{await db.doc(path).delete()}catch(e){err="Eliminazione non riuscita.";render()}}
+const TRMS=2*864e5;
+const TRL={todos:["Cose da fare",x=>x.text],events:["Calendario (eventi)",x=>[x.note??x.title??"",x.date||""].filter(Boolean).join(" · ")],sales:["Vendite",x=>[x.cliente||"Vendita",eur(stTot(x)),x.day||""].filter(Boolean).join(" · ")],ordini:["Ordini",x=>[x.cliente,x.capo,x.marchio].filter(Boolean).join(" · ")],clienti:["Clienti",x=>x.nome],marchi:["Marchi",x=>x.nome],capi:["Capi",x=>capLbl(x)],generi:["Generi",x=>x.nome],vbrain:["Brainstorming",x=>x.text],videe:["Idee video",x=>x.titolo||"Idea video senza titolo"]};
+function findDoc(path){const [c,id]=path.split("/"),m={clienti:S.clienti,marchi:S.marchi,capi:S.capi,generi:S.generi,ordini:S.ordini,events:S.events,todos:S.todos,vbrain:S.vbrain,videe:S.videe,sales:allSales()};return [c,id,(m[c]||[]).find(x=>x.id==id)]}
+async function del(path){const [c,id,d]=findDoc(path);try{if(d&&TRL[c]){const tid=c+"_"+id;await db.doc("trash/"+tid).set({id:tid,c,did:id,data:d,ts:Date.now(),label:String(TRL[c][1](d)||"")})}await db.doc(path).delete()}catch(e){err="Eliminazione non riuscita.";render()}}
+const trLive=()=>S.trash.filter(t=>t.ts>Date.now()-TRMS);
+function trPurge(){S.trash.filter(t=>t.ts<=Date.now()-TRMS).forEach(t=>{try{db.doc("trash/"+t.id).delete()}catch(_){}})}
+let trv=false;const trOpen=new Set();
+const trLeft=ts=>{const ms=ts+TRMS-Date.now(),h=Math.max(0,Math.floor(ms/36e5)),d=Math.floor(h/24);return d?`${d} g ${h%24} h`:`${h} h`};
+function vTrash(){const L=trLive().sort((a,b)=>b.ts-a.ts);
+ return `<div class="trw"><div class="esth"><button class="pl" data-a="closeTr">‹ Liste</button><b>Cestino 🗑️</b><span></span></div>
+ <div class="sub" style="text-align:center;margin:6px 0 10px">Quello che elimini resta qui per 2 giorni, poi sparisce per sempre.</div>
+ ${Object.keys(TRL).map(c=>{const it=L.filter(t=>t.c==c);if(!it.length)return "";const o=trOpen.has(c);
+  return `<div class="card trs"><button class="orow" data-a="trT" data-k="${c}" aria-expanded="${o}"><b>${TRL[c][0]}</b> <span class="sub">(${it.length})</span><span class="chev">${o?"▴":"▾"}</span></button>${o?it.map(t=>`<div class="row trr"><div style="flex:1;min-width:0"><div class="trl">${esc(t.label||"(senza nome)")}</div><div class="sub">Eliminato il ${new Date(t.ts).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · scade tra ${trLeft(t.ts)}</div></div><button type="button" class="s trres" data-a="trRes" data-id="${t.id}">Ripristina</button></div>`).join(""):""}</div>`}).join("")||'<div class="sub" style="text-align:center;margin-top:20px">Il cestino è vuoto.</div>'}</div>`}
+document.addEventListener("change",async e=>{const x=e.target;if(x.id!="otl")return;const nm=(($("#oc")||{}).value||"").trim().toLowerCase(),tel=x.value.trim();if(!nm||!tel)return;const pid=$("#oc").dataset.pid,c=(pid&&S.clienti.find(z=>z.id==pid&&z.nome.toLowerCase()==nm))||S.clienti.find(z=>z.nome.toLowerCase()==nm);if(c&&(c.tel||"")!==tel){c.tel=tel;await save("clienti/"+c.id,{...c})}});
+
 function vCal(){
  if(vl)return vDash();
  const now=new Date(),b=new Date(now.getFullYear(),now.getMonth()+mo,1),today=dkey(now);
@@ -423,7 +440,7 @@ function vCal(){
  if(sel){const ev=evs().filter(e=>e.date==sel).sort((a,b)=>(a.time||"").localeCompare(b.time||"")),ds=allSales().filter(x=>(x.day||dkey(new Date(x.ts)))==sel),dp=ds.filter(x=>x.pay!="Da pagare"),du=ds.filter(x=>x.pay=="Da pagare"),sm=a=>a.reduce((x,y)=>x+stTot(y),0);
   p=`<div class="card dayp"><div class="ttl2">${fdate(sel)}</div>
   <div class="dsec">Impegni</div>
-  ${ev.map(e=>{const y=tyOf(e.type),n=e.note??e.title??"";return `<div class="row" style="margin-top:8px"><span><u class="dot" style="--c:${y.col}"></u><b>${esc(y.nome)}</b>${e.time?` ${e.time}`:""}${n?` · ${esc(n)}`:""}</span>${e.virt?"":`<button class="x" data-a="del" data-p="events/${e.id}" aria-label="Elimina evento">✕</button>`}</div>`}).join("")||'<div class="sub">Nessun impegno in questo giorno.</div>'}
+  ${ev.map(e=>{const y=tyOf(e.type),n=e.note??e.title??"";return `<div class="row" style="margin-top:8px"><span><u class="dot" style="--c:${y.col}"></u><b>${esc(y.nome)}</b>${e.time?` ${e.time}`:""}${n?` · ${esc(n)}`:""}</span>${e.virt?"":`<button class="x" data-a="vDel" data-p="events/${e.id}" data-l="✕" aria-label="Elimina evento">✕</button>`}</div>`}).join("")||'<div class="sub">Nessun impegno in questo giorno.</div>'}
   <div class="dsec">Incasso del giorno</div>
   <div class="row" style="align-items:flex-end"><b class="big" style="font-size:30px">${eur(sm(dp))}</b><span class="sub" style="text-align:right">POS ${eur(sm(dp.filter(x=>x.pay=="POS")))}<br>Contanti ${eur(sm(dp.filter(x=>x.pay=="Contanti")))}</span></div>${du.length?`<div class="low" style="margin-top:4px">Da pagare: ${eur(sm(du))}</div>`:""}</div>
   <button class="dh evbar" data-a="togEv" aria-expanded="${evOpen}"><span class="ttl3" style="flex:1">+ Aggiungi evento</span><span class="chev">${evOpen?"▴":"▾"}</span></button>${evOpen?`<div class="card"><div class="g"><label class="w">Evento<select id="evy">${types().map(z=>`<option value="${z.id}">${esc(z.nome)}</option>`).join("")}</select></label><label>Ora (facoltativa)<input id="evh" type="time"></label><label>Note<input id="evt" placeholder="Arriva il corriere"></label></div><button data-a="addEv" style="width:100%">Aggiungi evento</button></div>`:""}`}
@@ -758,9 +775,10 @@ const gPanel=w=>`<div class="glist" data-w="${w}" ${gOpen==w?"":"hidden"}>${gIte
 function gRef(){document.querySelectorAll(".glist").forEach(b=>{b.innerHTML=gItems(b.dataset.w);b.hidden=gOpen!=b.dataset.w});document.querySelectorAll(".gbtn").forEach(b=>{b.textContent=gnm(gCur(b.dataset.w))||"Scegli…"})}
 document.addEventListener("input",e=>{const x=e.target;if(x.classList&&(x.classList.contains("gnin")||x.classList.contains("gein"))){const p=x.selectionStart;x.value=x.value.toUpperCase();try{x.setSelectionRange(p,p)}catch(_){}}});
 function vLis(){
+ if(trv)return vTrash();
  const c=L[lt],q=lq.trim().toLowerCase(),nf=q&&!S[lt].some(z=>z.nome.toLowerCase()==q);
  const srch=`<label class="srl">Cerca ${c.t.toLowerCase()}<input id="lq" type="search" placeholder="Scrivi le prime lettere…" value="${esc(lq)}"></label>`;
- return `<div class="row ltr" style="gap:6px">${Object.keys(L).map(k=>`<button class="s" data-a="lt" data-l="${k}" aria-pressed="${k==lt}">${L[k].t}</button>`).join("")}</div>
+ return `<div class="row ltr" style="gap:6px">${Object.keys(L).map(k=>`<button class="s" data-a="lt" data-l="${k}" aria-pressed="${k==lt}">${L[k].t}</button>`).join("")}<button class="s trb" data-a="openTr" aria-label="Cestino">🗑️${trLive().length?`<small>${trLive().length}</small>`:""}</button></div>
  <div class="card addl"><div class="ttl3">Aggiungi ${LBL[lt]}</div><div class="g">${c.f.map(([k,l,t],i)=>`<label class="${c.f.length%2&&i==0&&lt!="capi"?"w":""}">${l}<input id="f-${k}" type="${t||"text"}"></label>`).join("")}${lt=="capi"?gCell(agid,"a"):""}</div>${lt=="capi"?gPanel("a"):""}<button data-a="addL" style="width:100%">Aggiungi</button></div>
  ${srch}
  ${S[lt].length?[...S[lt]].filter(x=>x.nome.toLowerCase().includes(lq.toLowerCase())).sort((p,q2)=>byName(p,q2)||(gnm(p.gid)||"").localeCompare(gnm(q2.gid)||"","it")).map(x=>editId==x.id?`<div class="card"><div class="g">${c.f.map(([k,l,t],i)=>`<label class="${c.f.length%2&&i==0&&lt!="capi"?"w":""}">${l}<input id="e-${k}" type="${t||"text"}" value="${esc(x[k])}"></label>`).join("")}${lt=="capi"?gCell(egid,"e"):""}</div>${lt=="capi"?gPanel("e"):""}${lt=="clienti"?tgSection(x):""}<div class="row" style="gap:6px"><button class="s" data-a="cancL">Annulla</button><button data-a="saveL" data-id="${x.id}" style="flex:1">Salva</button></div></div>`:lt=="clienti"?clCard(x):`<div class="card row lit"><div><b>${esc(x.nome)}</b>${lt=="capi"&&x.gid&&gnm(x.gid)?`<div class="sub">Genere: ${esc(gnm(x.gid))}</div>`:""}${lt=="generi"?`<div class="sub">${S.capi.filter(z=>z.gid==x.id).length} capi</div>`:""}${x.ref?`<div class="sub">Rappresentante: ${esc(x.ref)}</div>`:""}${x.tel?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.tel)}" style="font-size:14px">${esc(x.tel)}</button></div>`:""}${x.mail?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.mail)}" style="font-size:14px">${esc(x.mail)}</button></div>`:""}</div><div class="row" style="gap:0"><button class="x" data-a="editL" data-id="${x.id}">Modifica</button><button class="x" data-a="delL" data-p="${lt}/${x.id}" aria-label="Elimina">✕</button></div></div>`).join(""):`<div class="empty">${lq?"Nessun risultato.":"La lista è vuota."}</div>`}`;
@@ -781,8 +799,8 @@ function render(snap){
 const val=id=>$(id)?.value.trim()||"";
 const nm=(l,id)=>S[l].find(x=>x.id==id)?.nome||"";
 document.addEventListener("click",async e=>{
- const t=e.target.closest("button");if(!t)return;err="";
- if(t.dataset.tab){tab=t.dataset.tab;flt="all";evOpen=false;exp.clear();clOpen.clear();eo=null;es=null;editId=null;ofOpen=false;vw="";vl=false;vEdit=null;for(const k in dst)delete dst[k];render();window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;return}
+ const t=e.target.closest("button");if(!t||t.id=="okb")return;err="";
+ if(t.dataset.tab){tab=t.dataset.tab;flt="all";evOpen=false;exp.clear();clOpen.clear();eo=null;es=null;editId=null;ofOpen=false;vw="";vl=false;vEdit=null;trv=false;for(const k in dst)delete dst[k];render();window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;return}
  const a=t.dataset.a,id=t.dataset.id,p=t.dataset.p;
  if(/^v[A-Z]|^(openVl|closeVl)$/.test(a)&&document.activeElement&&document.activeElement.blur&&a!="vCopy")document.activeElement.blur();
  if(a=="openVl"){vl=true;window.scrollTo(0,0)}
@@ -802,6 +820,11 @@ document.addEventListener("click",async e=>{
  if(a=="vPub"){const x=S.videe.find(z=>z.id==id);if(x){x.fase=4;if(!x.pd)x.pd=dkey(new Date());await save("videe/"+id,{...x})}}
  if(a=="vUnpub"){const x=S.videe.find(z=>z.id==id);if(x){x.fase=2;x.pr=Date.now();await save("videe/"+id,{...x})}}
  if(a=="vArcT")vArcOpen=!vArcOpen;
+ if(a=="openTr"){trv=true;window.scrollTo(0,0)}
+ if(a=="closeTr")trv=false;
+ if(a=="trT"){const k=t.dataset.k;if(trOpen.has(k))trOpen.delete(k);else trOpen.add(k)}
+ if(a=="trRes"){const it=S.trash.find(z=>z.id==id);if(it){await save(it.c+"/"+it.did,it.data);await db.doc("trash/"+id).delete()}}
+
  if(a=="selDay"){evOpen=false;sel=sel==t.dataset.k?null:t.dataset.k}
  if(a=="calNav"){mo+=+t.dataset.d;sel=null}
  if(a=="lt"){lt=t.dataset.l;editId=null;lq="";agid="";gOpen="";gEdId=""}
@@ -923,13 +946,13 @@ document.addEventListener("change",e=>{const x=e.target;if(x.classList&&x.classL
 const okb=document.createElement("button");okb.id="okb";okb.type="button";okb.textContent="✓";okb.setAttribute("aria-label","Fatto, ho finito di scrivere");okb.hidden=true;document.body.appendChild(okb);
 let okt=null;
 const isTxt=x=>x&&((x.tagName=="TEXTAREA"&&x.classList.contains("vta"))||(x.tagName=="INPUT"&&["text","search","tel","email","number"].includes(x.type)))&&!x.classList.contains("pki")&&!x.classList.contains("efi")&&!x.classList.contains("gnin")&&!x.classList.contains("gein")&&x.id!="tdx"&&!(x.id||"").startsWith("tl-");
-function okPos(){if(!okt||!document.contains(okt)){okb.hidden=true;return}const r=okt.getBoundingClientRect();okb.style.top=(okt.tagName=="TEXTAREA"?r.top+6:r.top+r.height/2-16)+"px";okb.style.left=(r.right-40)+"px";okb.hidden=false}
+function okPos(){if(!okt||!document.contains(okt)){okb.hidden=true;return}const r=okt.getBoundingClientRect();okb.style.top=((okt.tagName=="TEXTAREA"?r.top+6:r.top+r.height/2-16)+window.scrollY)+"px";okb.style.left=(r.right-40+window.scrollX)+"px";okb.hidden=false}
 document.addEventListener("focusin",e=>{if(isTxt(e.target)){okt=e.target;okPos()}});
 document.addEventListener("focusout",e=>{if(e.target===okt){okt=null;okb.hidden=true}});
 okb.addEventListener("pointerdown",e=>e.preventDefault());
 okb.addEventListener("click",async()=>{if(okt){const x=okt,pw=x.closest(".pkw");okt=null;okb.hidden=true;if(pw){pw.querySelector(".pkl").innerHTML="";if(x.value.trim()){const o=await rs(x,x.dataset.l);x.value=o.nome;x.classList.remove("bad")}}x.blur()}});
 ["scroll","resize","input"].forEach(ev=>window.addEventListener(ev,okPos,true));
-if(window.visualViewport)visualViewport.addEventListener("resize",okPos);
+if(window.visualViewport){visualViewport.addEventListener("resize",okPos);visualViewport.addEventListener("scroll",okPos)}
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".pkw"))document.querySelectorAll(".pkl").forEach(b=>b.innerHTML="")});
 document.addEventListener("click",e=>{const x=e.target;if(x.classList&&x.classList.contains("pki"))pkShow(x)});
 function startApp(){db=fdb;sel=dkey(new Date());
@@ -937,6 +960,7 @@ function startApp(){db=fdb;sel=dkey(new Date());
  db.collection("generi").onSnapshot(s=>{S.generi=s.docs.map(x=>x.data());if(!s.docs.length&&!seeded2){seeded2=true;GEN.forEach((n,i)=>save("generi/g0"+i,{id:"g0"+i,nome:n,o:i}))}render(1)});
  db.collection("capi").onSnapshot(s=>{S.capi=s.docs.map(x=>x.data());
   if(!s.docs.length&&!seeded){seeded=true;CAPI.forEach((n,i)=>save("capi/c"+String(i).padStart(2,"0"),{id:"c"+String(i).padStart(2,"0"),nome:n,o:i}))}render(1)});
+ db.collection("trash").onSnapshot(s=>{S.trash=s.docs.map(x=>x.data());trPurge();render(1)});
  db.doc("settings/targets").onSnapshot(s=>{S.targets=s.exists?s.data():{};render(1)});
  db.doc("settings/types").onSnapshot(s=>{S.types=s.exists?s.data():null;render(1)});
  db.collection("sales").where("pay","==","Da pagare").onSnapshot(s=>{S.unpaid=s.docs.map(x=>x.data());render(1)});
