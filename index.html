@@ -123,6 +123,8 @@ nav button svg{width:26px;height:26px}
 nav button[aria-current=true]{color:var(--ac);box-shadow:inset 0 3px 0 var(--rose)}
 @media print{.card{box-shadow:none!important}}
 .alertbox{background:var(--warn);color:#fff;border-radius:12px;padding:12px 14px;font-weight:600;margin:10px 0}.alertbox[hidden]{display:none}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.g3 label{font-size:12px}.g3 input{font-size:14px;padding:0 6px}
+.ordln .a2{margin-bottom:8px}.ordln .a2:last-child{margin-bottom:0}
 .bad{border-color:var(--warn)!important;background:rgba(196,48,79,.1)!important}label:has(.bad){color:var(--warn)}
 
 #tyd{padding:4px 14px;margin:10px 0;border-style:dashed;box-shadow:none;background:transparent;font-family:Georgia,"Times New Roman",serif;font-style:italic}
@@ -391,7 +393,7 @@ const GG=["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Dome
 const TABS=[["cal","Calendario"],["ven","Vendite"],["ord","Ordini"],["lis","Liste"]];
 const IC={cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',ven:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',ord:'<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8a3 3 0 0 1 6 0"/>',lis:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'};
 const L={clienti:{t:"Clienti",f:[["nome","Nome e cognome"],["tel","Telefono","tel"]]},
- marchi:{t:"Marchi",f:[["nome","Nome marchio"],["ref","Rappresentante"],["mail","Email","email"],["tel","Telefono","tel"]]},
+ marchi:{t:"Marchi",f:[["nome","Nome marchio"],["ref","Rappresentante"],["mail","Email","email"],["tel","Telefono","tel"],["pag","Modalità pagamento"],["link","Link/sito"],["user","User"],["pwd","Password"]]},
  capi:{t:"Capi",f:[["nome","Nome capo"]]}};
 const GEN=["ABBIGLIAMENTO","CALIBRATO","ESTATE","INTIMO","UOMO"];
 const gnm=id=>(S.generi.find(g=>g.id==id)||{}).nome||"";
@@ -412,7 +414,7 @@ const tyOf=id=>types().find(z=>z.id==id)||types().find(z=>z.id=="altro")||{id:"?
 let tyOpen=false;
 const byName=(a,b)=>(a.nome||"").localeCompare(b.nome||"","it");
 const fdate=k=>new Date(k+"T12:00").toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long"});
-async function save(path,data){try{await db.doc(path).set(data)}catch(e){err="Salvataggio non riuscito. Controlla di avere accesso in modifica.";render()}}
+function save(path,data){try{db.doc(path).set(data).catch(()=>{err="Salvataggio non riuscito. Controlla di avere accesso in modifica.";render()})}catch(e){err="Salvataggio non riuscito. Controlla di avere accesso in modifica.";render()}return Promise.resolve()}
 const TRMS=2*864e5;let tgDel=[];
 const TRL={todos:["Cose da fare",x=>x.text],events:["Calendario (eventi)",x=>[x.note??x.title??"",x.date||""].filter(Boolean).join(" · ")],sales:["Vendite",x=>[x.cliente||"Vendita",eur(stTot(x)),x.day||""].filter(Boolean).join(" · ")],ordini:["Ordini",x=>[x.cliente,x.capo,x.marchio].filter(Boolean).join(" · ")],clienti:["Clienti",x=>x.nome],tg:["Taglie clienti",x=>x.taglia],marchi:["Marchi",x=>x.nome],capi:["Capi",x=>capLbl(x)],generi:["Generi",x=>x.nome],vbrain:["Brainstorming",x=>x.text],videe:["Idee video",x=>x.titolo||"Idea video senza titolo"]};
 function findDoc(path){const [c,id]=path.split("/"),m={clienti:S.clienti,marchi:S.marchi,capi:S.capi,generi:S.generi,ordini:S.ordini,events:S.events,todos:S.todos,vbrain:S.vbrain,videe:S.videe,sales:allSales()};return [c,id,(m[c]||[]).find(x=>x.id==id)]}
@@ -526,17 +528,17 @@ function vOrd(){
  const card=o=>{const k=o.arch?"a":stOf(o),op=exp.has(o.id);
   const head=k=="r"?`<div style="font-size:17px"><b>${esc(o.marchio)}</b> · richiesto il <b>${sdate(o.date)}</b></div><div>${esc(o.cliente)} · ${esc(o.capo)} · taglia ${esc(o.taglia)}</div>${o.desc?`<div class="sub">${esc(o.desc)}</div>`:""}`:`<b>${esc(o.cliente)}</b><div>${esc(o.capo)} · taglia ${esc(o.taglia)}</div>${o.desc?`<div class="sub">${esc(o.desc)}</div>`:""}<div class="sub">${esc(o.marchio)} · richiesto il ${sdate(o.date)}</div>`;
   const pill=o.arch?`Archiviato il ${sdate(o.archDate||dkey(new Date(o.ts)))}`:ST[k][0];
-  const edit=`<div class="card nook" style="background:var(--bg)"><b>Modifica ordine</b><div class="g"><label class="w">Data richiesta<input id="ed" type="date" value="${esc(o.date)}"></label>${pk("ec","clienti","Cliente","w",o.cliente)}${pk("em","marchi","Marchio","w",o.marchio)}${pk("ep","capi","Capo","",o.capo,"","",o.pid)}<label>Taglia<input id="et" autocapitalize="characters" autocorrect="off" spellcheck="false" value="${esc(o.taglia)}"></label><label class="w">Descrizione<input id="edc" value="${esc(o.desc||"")}"></label></div><div id="eerr" class="alertbox" role="alert" hidden></div><div class="row" style="gap:6px"><button class="s" data-a="edOCancel">Annulla</button><button data-a="edOSave" data-id="${o.id}" style="flex:1">Salva</button></div></div>`;
+  const edit=`<div class="card nook" style="background:var(--bg)"><b>Modifica ordine</b><div class="g"><label class="w">Data richiesta<input id="ed" type="date" value="${esc(o.date)}"></label>${pk("ec","clienti","Cliente","w",o.cliente)}<div class="w ordln"><div class="a2">${pk("ep","capi","","",o.capo,"","Capo",o.pid)}${pk("em","marchi","","",o.marchio,"","Marca")}</div><div class="a2 t"><input id="et" class="vt" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Taglia" aria-label="Taglia" value="${esc(o.taglia)}"><input id="edc" class="vd" placeholder="Descrizione" aria-label="Descrizione" value="${esc(o.desc||"")}"></div></div></div><div id="eerr" class="alertbox" role="alert" hidden></div><div class="row" style="gap:6px"><button class="s" data-a="edOCancel">Annulla</button><button data-a="edOSave" data-id="${o.id}" style="flex:1">Salva</button></div></div>`;
   const acts=o.arch?`<div class="row" style="gap:6px"><button class="s" data-a="unarchO" data-id="${o.id}">Ripristina negli ordini</button><button class="s" data-a="editO" data-id="${o.id}">Modifica</button></div><div style="text-align:right;margin-top:6px"><button class="x" data-a="delL" data-p="ordini/${o.id}">Elimina definitivamente</button></div>`
   :`<div class="row" style="gap:6px"><button class="s" data-a="togOrd" data-id="${o.id}" data-k="ord" aria-pressed="${!!o.ord}">${o.ord?"✓ ":""}Ordinato</button><button class="s" data-a="togOrd" data-id="${o.id}" data-k="arr" aria-pressed="${!!o.arr}">${o.arr?"✓ ":""}Arrivato</button></div>
   ${telOf(o)?`<div class="row" style="gap:6px;margin-top:6px"><button class="s call" data-a="copyTxt" data-t="${esc(telOf(o))}"><span>Copia numero</span><span class="sub">${esc(telOf(o))}</span></button><button class="s" data-a="togOrd" data-id="${o.id}" data-k="avv" aria-pressed="${!!o.avv}">${o.avv?"✓ ":""}Avvertito</button></div>`:`<div class="row" style="gap:6px;margin-top:6px"><input id="tl-${o.id}" type="tel" inputmode="tel" placeholder="Telefono di ${esc(o.cliente)}"><button data-a="saveTel" data-id="${o.id}">Salva</button></div><div class="row" style="margin-top:6px"><button class="s" data-a="togOrd" data-id="${o.id}" data-k="avv" aria-pressed="${!!o.avv}">${o.avv?"✓ ":""}Avvertito</button></div>`}
-  ${o.avv?`<div class="row" style="margin-top:6px"><button class="s" data-a="archO" data-id="${o.id}">Archivia ordine completato</button></div>`:""}
+  ${o.avv?`<div class="row" style="margin-top:6px"><button class="s" data-a="archO" data-id="${o.id}">ORDINE RITIRATO</button></div>`:""}
   <div class="row" style="justify-content:flex-end;gap:0;margin-top:6px"><button class="x" data-a="editO" data-id="${o.id}">Modifica</button><button class="x" data-a="delL" data-p="ordini/${o.id}">Elimina ordine</button></div>`;
   return `<div class="card ord s-${k}"><button class="orow" data-a="expO" data-id="${o.id}" aria-expanded="${op}"><div style="flex:1;min-width:0">${head}</div><span class="st ${k}">${pill}</span><span class="chev">${op?"▴":"▾"}</span></button>
   ${op?`<div style="margin-top:10px">${eo==o.id?edit:acts}</div>`:""}</div>`};
  const LB={r:"Da ordinare",o:"Ordinati",y:"Arrivati",g:"Avvertiti"};
  const chips=[["all","Tutti",act.length],...["r","o","y","g"].map(k=>[k,LB[k],act.filter(o=>stOf(o)==k).length]),["arch","Archivio",arc.length]];
- return `<details id="ofd" class="card nook" ${ofOpen?"open":""}><summary class="mk">+ Aggiungi ordine</summary><div class="g">${dateRow("ord","Data richiesta")}${pk("oc","clienti","Cliente","w")}<div class="w"><input id="otl" type="tel" inputmode="tel" placeholder="Telefono del cliente (obbligatorio)" aria-label="Telefono del cliente"></div>${pk("om","marchi","Marchio","w")}${pk("op","capi","Capo")}<label>Taglia<input id="ot" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="3B, M, 42"></label><label class="w">Descrizione<input id="odc" placeholder="Colore, modello, dettagli…"></label></div>
+ return `<details id="ofd" class="card nook" ${ofOpen?"open":""}><summary class="mk">+ Aggiungi ordine</summary><div class="g">${dateRow("ord","Data richiesta")}${pk("oc","clienti","Cliente","w")}<div class="w"><input id="otl" type="tel" inputmode="tel" placeholder="Telefono del cliente (obbligatorio)" aria-label="Telefono del cliente"></div><div class="w ordln"><div class="a2">${pk("op","capi","","","","","Capo")}${pk("om","marchi","","","","","Marca")}</div><div class="a2 t"><input id="ot" class="vt" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Taglia" aria-label="Taglia"><input id="odc" class="vd" placeholder="Descrizione" aria-label="Descrizione"></div></div></div>
  <div id="oerr" class="alertbox" role="alert" hidden></div><button data-a="addOrd" style="width:100%">Crea ordine</button></details>
  <div class="fl1"><button class="s big1" data-a="flt" data-k="all" aria-pressed="${flt=="all"}">Tutti gli ordini · ${act.length}</button></div>
  <div class="fl2">${["r","o","y","g"].map(k=>`<button class="s" data-a="flt" data-k="${k}" aria-pressed="${k==flt}"><span>${LB[k]}</span><b>${act.filter(o=>stOf(o)==k).length}</b></button>`).join("")}</div>
@@ -754,16 +756,34 @@ function vVen(){
  <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:12px"><div class="g" style="margin:0 0 8px;grid-template-columns:3fr 2fr;align-items:end"><label style="color:var(--ink)"><b>Totale €</b><input id="vr" class="ctot" data-m="0" type="number" inputmode="decimal" step="0.01" style="font-size:28px;font-weight:700;min-height:60px"></label><label style="font-size:13px">Pagamento<select id="vpay" style="font-size:15px;min-height:46px">${PAYS.map(p=>`<option>${p}</option>`).join("")}</select></label></div>
  <div id="verr" class="low" role="alert"></div><button data-a="sell" style="width:100%">Registra vendita</button></div></div>
  ${stats(all)}
- ${unp.length?`<h2 style="color:var(--warn)">Da pagare</h2>${unp.map(card).join("")}`:""}
+ ${unp.length?`<button class="orow" data-a="togUnp" aria-expanded="${unpO||unp.some(z=>z.id==es)}" style="width:100%;min-height:48px;margin-top:14px;color:var(--warn)"><h2 style="flex:1;margin:0;color:var(--warn);text-align:left">Da pagare · ${unp.length} · ${eur(sum(unp))}</h2><span class="chev">${unpO||unp.some(z=>z.id==es)?"▴":"▾"}</span></button>${unpO||unp.some(z=>z.id==es)?unp.map(card).join(""):""}`:""}
  ${keys.slice(0,dshown).map(k=>{const L=byDay[k]||[];return `<div class="dnote"><span>${k==today?"Oggi · ":""}${fdate(k)}</span><b>${eur(sum(L))}</b><small>${L.length?`${L.length} ${L.length==1?"vendita":"vendite"} · POS ${eur(sum(L.filter(s=>s.pay=="POS")))} · Contanti ${eur(sum(L.filter(s=>s.pay=="Contanti")))}`:"Nessuna vendita"}</small></div>${L.map(card).join("")}`}).join("")}
  ${keys.length>dshown?`<button class="s" data-a="moreDays" style="width:100%;margin-top:12px">Mostra giorni precedenti</button>`:""}`;
 }
-const tgHtml=(v={})=>`<div class="tgn"><div class="a2">${pk("","capi","","",v.capo||"","tc","Capo")}${pk("","marchi","","",v.marca||"","tm","Marca")}</div><div class="a2 t2"><input class="td" placeholder="Descrizione" aria-label="Descrizione" value="${esc(v.desc||"")}"><input class="tt" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Taglia" aria-label="Taglia" value="${esc(v.taglia||"")}"></div><button class="x" data-a="rmTg" style="min-height:0;padding:2px 0;font-size:13px">✕ Togli questa taglia</button></div>`;
+const tgHtml=(v={})=>`<div class="tgn"><div class="a2">${pk("","capi","","",v.capo||"","tc","Capo",v.cid)}${pk("","marchi","","",v.marca||"","tm","Marca")}</div><div class="a2 t2"><input class="td" placeholder="Descrizione" aria-label="Descrizione" value="${esc(v.desc||"")}"><input class="tt" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Taglia" aria-label="Taglia" value="${esc(v.taglia||"")}"></div><button class="x" data-a="rmTg" style="min-height:0;padding:2px 0;font-size:13px">✕ Togli questa taglia</button></div>`;
 const tgSection=x=>`<div class="tgbox"><div class="dsec">Taglie del cliente</div><div id="tgl">${(x.tg||[]).map(tgHtml).join("")}</div><button class="addart" data-a="addTg">+ Aggiungi taglia</button></div>`;
+
+const fHtml=(pre,x)=>{const c=L[lt],v=k=>x?` value="${esc(x[k])}"`:"",one=([k,l,t],i)=>`<label class="${(lt=="marchi"?(k=="nome"||k=="pag"):c.f.length%2&&i==0&&lt!="capi")?"w":""}">${l}<input id="${pre}-${k}" type="${t||"text"}"${v(k)} autocapitalize="${lt=="marchi"&&["link","user","pwd","mail"].includes(k)?"off":"sentences"}" autocomplete="off"></label>`;
+ if(lt!="marchi")return c.f.map(one).join("");const f=c.f.map((q,i)=>[q,i]),pick=ks=>f.filter(([q])=>ks.includes(q[0])).sort((p,q)=>ks.indexOf(p[0][0])-ks.indexOf(q[0][0])),r3=ks=>`<div class="w g3">${pick(ks).map(([q,i])=>one(q,i)).join("")}</div>`;
+ return pick(["nome"]).map(([q,i])=>one(q,i)).join("")+r3(["ref","tel","mail"])+pick(["pag"]).map(([q,i])=>one(q,i)).join("")+r3(["link","user","pwd"])};
+const lnkU=u=>/^[a-z]+:\/\//i.test(u)?u:"https://"+u;
+const mCard=x=>{const op=clOpen.has(x.id),cp=(v)=>`<button class="lnk" data-a="copyTxt" data-t="${esc(v)}" style="font-size:14px">${esc(v)}</button>`,row=(l,h)=>h?`<div class="sub"><b>${l}:</b> ${h}</div>`:"";
+ return `<div class="card lit"><div class="row" style="gap:4px"><button class="orow" data-a="togCl" data-id="${x.id}" aria-expanded="${op}" style="flex:1;min-height:44px"><b style="flex:1">${esc(x.nome)}</b><span class="chev">${op?"▴":"▾"}</span></button><button class="x" data-a="editL" data-id="${x.id}">Modifica</button><button class="x" data-a="delL" data-p="marchi/${x.id}" aria-label="Elimina">✕</button></div>
+ ${op?`<div class="tgv">${row("Rappresentante",x.ref?esc(x.ref):"")}${row("Telefono",x.tel?cp(x.tel):"")}${row("Email",x.mail?cp(x.mail):"")}${row("Pagamento",x.pag?esc(x.pag):"")}${row("Link/sito",x.link?`<a href="${esc(lnkU(x.link))}" target="_blank" rel="noopener" style="font-size:14px">${esc(x.link)}</a>`:"")}${row("User",x.user?cp(x.user):"")}${row("Password",x.pwd?cp(x.pwd):"")}${["ref","tel","mail","pag","link","user","pwd"].some(k=>x[k])?"":'<div class="sub">Nessun dato. Tocca Modifica per aggiungerli.</div>'}</div>`:""}</div>`};
+let cfC="",cfT="",unpO=false;
+const capZ=g=>(g.cid&&S.capi.find(c=>c.id==g.cid))||S.capi.find(c=>c.nome.toLowerCase()==(g.capo||"").trim().toLowerCase()),tgCap=g=>{const z=capZ(g);return z?capLbl(z):(g.capo||"—")},capMt=(g,id)=>{const z=capZ(g);return z?z.id==id:false};
+const tgM=(x)=>(x.tg||[]).filter(g=>(!cfC||capMt(g,cfC))&&(!cfT||String(g.taglia||"").trim().toLowerCase()==cfT.toLowerCase()));
+const cfUi=()=>{const all=S.clienti.flatMap(x=>x.tg||[]),caps=S.capi.filter(z=>all.some(g=>capMt(g,z.id))).map(z=>({k:z.id,l:capLbl(z)})).sort((a,b)=>a.l.localeCompare(b.l,"it")),
+ tgs=[...new Set(all.filter(g=>!cfC||capMt(g,cfC)).map(g=>String(g.taglia||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"it",{numeric:true}));
+ if(cfC&&!caps.some(z=>z.k==cfC))cfC="";if(cfT&&!tgs.some(z=>z.toLowerCase()==cfT.toLowerCase()))cfT="";
+ const on=cfC||cfT,res=on?S.clienti.filter(x=>tgM(x).length):[];
+ return `<div class="card"><div class="ttl3">Filtra per capo e/o taglia</div><div class="g"><label>Capo<select id="cfC"><option value="">Tutti</option>${caps.map(c=>`<option value="${esc(c.k)}" ${c.k==cfC?"selected":""}>${esc(c.l)}</option>`).join("")}</select></label><label>Taglia<select id="cfT"><option value="">Tutte</option>${tgs.map(c=>`<option ${c.toLowerCase()==cfT.toLowerCase()?"selected":""}>${esc(c)}</option>`).join("")}</select></label></div>
+ ${on?`<div class="row" style="justify-content:space-between;align-items:center"><b>${res.length} ${res.length==1?"cliente":"clienti"}</b><button class="s" data-a="cfX">Azzera</button></div>`:""}</div>`};
 const clCard=x=>{const op=clOpen.has(x.id),n=(x.tg||[]).length;
  return `<div class="card lit"><div class="row" style="gap:4px"><button class="orow" data-a="togCl" data-id="${x.id}" aria-expanded="${op}" style="flex:1;min-height:44px"><b style="flex:1">${esc(x.nome)}${n?` <small class="cnt">· ${n} ${n==1?"taglia":"taglie"}</small>`:""}</b><span class="chev">${op?"▴":"▾"}</span></button><button class="x" data-a="editL" data-id="${x.id}">Modifica</button><button class="x" data-a="delL" data-p="clienti/${x.id}" aria-label="Elimina">✕</button></div>
  ${x.tel?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.tel)}" style="font-size:14px">${esc(x.tel)}</button></div>`:""}
- ${op?`<div class="tgv">${(x.tg||[]).map(g=>`<div class="tgl"><b>${esc(g.capo||"—")}</b>${g.marca?` <span>${esc(g.marca)}</span>`:""}${g.taglia?` <i>tg ${esc(g.taglia)}</i>`:""}${g.desc?`<div class="sub">${esc(g.desc)}</div>`:""}</div>`).join("")||'<div class="sub">Nessuna taglia salvata. Tocca Modifica per aggiungerle.</div>'}</div>`:""}</div>`};
+ ${(cfC||cfT)&&!op?`<div class="tgv">${tgM(x).map(g=>`<div class="tgl"><b>${esc(tgCap(g))}</b>${g.marca?` <span>${esc(g.marca)}</span>`:""}${g.taglia?` <i>tg ${esc(g.taglia)}</i>`:""}</div>`).join("")}</div>`:""}
+ ${op?`<div class="tgv">${(x.tg||[]).map(g=>`<div class="tgl"><b>${esc(tgCap(g))}</b>${g.marca?` <span>${esc(g.marca)}</span>`:""}${g.taglia?` <i>tg ${esc(g.taglia)}</i>`:""}${g.desc?`<div class="sub">${esc(g.desc)}</div>`:""}</div>`).join("")||'<div class="sub">Nessuna taglia salvata. Tocca Modifica per aggiungerle.</div>'}</div>`:""}</div>`};
 let gOpen="",gEdId="";
 const gCur=w=>w=="a"?agid:egid;
 const gItems=w=>{const cur=gCur(w);return `<div class="gi"><button type="button" class="gp" data-a="gPick" data-w="${w}" data-v="" aria-pressed="${!cur}">Nessuno</button></div>`
@@ -779,9 +799,9 @@ function vLis(){
  const c=L[lt],q=lq.trim().toLowerCase(),nf=q&&!S[lt].some(z=>z.nome.toLowerCase()==q);
  const srch=`<label class="srl">Cerca ${c.t.toLowerCase()}<input id="lq" type="search" placeholder="Scrivi le prime lettere…" value="${esc(lq)}"></label>`;
  return `<div class="row ltr" style="gap:6px">${Object.keys(L).map(k=>`<button class="s" data-a="lt" data-l="${k}" aria-pressed="${k==lt}">${L[k].t}</button>`).join("")}<button class="s trb" data-a="openTr" aria-label="Cestino">🗑️</button></div>
- <div class="card addl"><div class="ttl3">Aggiungi ${LBL[lt]}</div><div class="g">${c.f.map(([k,l,t],i)=>`<label class="${c.f.length%2&&i==0&&lt!="capi"?"w":""}">${l}<input id="f-${k}" type="${t||"text"}"></label>`).join("")}${lt=="capi"?gCell(agid,"a"):""}</div>${lt=="capi"?gPanel("a"):""}<button data-a="addL" style="width:100%">Aggiungi</button></div>
- ${srch}
- ${S[lt].length?[...S[lt]].filter(x=>x.nome.toLowerCase().includes(lq.toLowerCase())).sort((p,q2)=>byName(p,q2)||(gnm(p.gid)||"").localeCompare(gnm(q2.gid)||"","it")).map(x=>editId==x.id?`<div class="card"><div class="g">${c.f.map(([k,l,t],i)=>`<label class="${c.f.length%2&&i==0&&lt!="capi"?"w":""}">${l}<input id="e-${k}" type="${t||"text"}" value="${esc(x[k])}"></label>`).join("")}${lt=="capi"?gCell(egid,"e"):""}</div>${lt=="capi"?gPanel("e"):""}${lt=="clienti"?tgSection(x):""}<div class="row" style="gap:6px"><button class="s" data-a="cancL">Annulla</button><button data-a="saveL" data-id="${x.id}" style="flex:1">Salva</button></div></div>`:lt=="clienti"?clCard(x):`<div class="card row lit"><div><b>${esc(x.nome)}</b>${lt=="capi"&&x.gid&&gnm(x.gid)?`<div class="sub">Genere: ${esc(gnm(x.gid))}</div>`:""}${lt=="generi"?`<div class="sub">${S.capi.filter(z=>z.gid==x.id).length} capi</div>`:""}${x.ref?`<div class="sub">Rappresentante: ${esc(x.ref)}</div>`:""}${x.tel?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.tel)}" style="font-size:14px">${esc(x.tel)}</button></div>`:""}${x.mail?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.mail)}" style="font-size:14px">${esc(x.mail)}</button></div>`:""}</div><div class="row" style="gap:0"><button class="x" data-a="editL" data-id="${x.id}">Modifica</button><button class="x" data-a="delL" data-p="${lt}/${x.id}" aria-label="Elimina">✕</button></div></div>`).join(""):`<div class="empty">${lq?"Nessun risultato.":"La lista è vuota."}</div>`}`;
+ <div class="card addl"><div class="ttl3">Aggiungi ${LBL[lt]}</div><div class="g">${fHtml("f")}${lt=="capi"?gCell(agid,"a"):""}</div>${lt=="capi"?gPanel("a"):""}<button data-a="addL" style="width:100%">Aggiungi</button></div>
+ ${lt=="clienti"?cfUi():""}${srch}
+ ${S[lt].length?[...S[lt]].filter(x=>x.nome.toLowerCase().includes(lq.toLowerCase())&&(lt!="clienti"||!(cfC||cfT)||tgM(x).length)).sort((p,q2)=>byName(p,q2)||(gnm(p.gid)||"").localeCompare(gnm(q2.gid)||"","it")).map(x=>editId==x.id?`<div class="card"><div class="g">${fHtml("e",x)}${lt=="capi"?gCell(egid,"e"):""}</div>${lt=="capi"?gPanel("e"):""}${lt=="clienti"?tgSection(x):""}<div class="row" style="gap:6px"><button class="s" data-a="cancL">Annulla</button><button data-a="saveL" data-id="${x.id}" style="flex:1">Salva</button></div></div>`:lt=="clienti"?clCard(x):lt=="marchi"?mCard(x):`<div class="card row lit"><div><b>${esc(x.nome)}</b>${lt=="capi"&&x.gid&&gnm(x.gid)?`<div class="sub">Genere: ${esc(gnm(x.gid))}</div>`:""}${lt=="generi"?`<div class="sub">${S.capi.filter(z=>z.gid==x.id).length} capi</div>`:""}${x.ref?`<div class="sub">Rappresentante: ${esc(x.ref)}</div>`:""}${x.tel?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.tel)}" style="font-size:14px">${esc(x.tel)}</button></div>`:""}${x.mail?`<div class="sub"><button class="lnk" data-a="copyTxt" data-t="${esc(x.mail)}" style="font-size:14px">${esc(x.mail)}</button></div>`:""}</div><div class="row" style="gap:0"><button class="x" data-a="editL" data-id="${x.id}">Modifica</button><button class="x" data-a="delL" data-p="${lt}/${x.id}" aria-label="Elimina">✕</button></div></div>`).join(""):`<div class="empty">${lq?"Nessun risultato.":"La lista è vuota."}</div>`}`;
 }
 function render(snap){
  if(!db)return;
@@ -798,7 +818,7 @@ function render(snap){
 }
 const val=id=>$(id)?.value.trim()||"";
 const nm=(l,id)=>S[l].find(x=>x.id==id)?.nome||"";
-document.addEventListener("click",async e=>{
+const MH=async e=>{
  const t=e.target.closest("button");if(!t||t.id=="okb")return;err="";
  if(t.dataset.tab){tab=t.dataset.tab;flt="all";evOpen=false;exp.clear();clOpen.clear();eo=null;es=null;editId=null;ofOpen=false;vw="";vl=false;vEdit=null;trv=false;for(const k in dst)delete dst[k];render();window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;return}
  const a=t.dataset.a,id=t.dataset.id,p=t.dataset.p;
@@ -849,6 +869,8 @@ document.addEventListener("click",async e=>{
  if(a=="rmTg"){const r=t.closest(".tgn"),g={capo:r.querySelector(".tc").value.trim(),marca:r.querySelector(".tm").value.trim(),desc:r.querySelector(".td").value.trim(),taglia:r.querySelector(".tt").value.trim()},has=g.capo||g.marca||g.desc||g.taglia;
   if(has&&t.dataset.c!="1"){t.dataset.c="1";const o=t.textContent;t.textContent="Sicuro?";t.style.color="var(--warn)";setTimeout(()=>{if(t.isConnected){t.dataset.c="";t.textContent=o;t.style.color=""}},3500);return}
   if(has)tgDel.push(g);r.remove();return}
+ if(a=="togUnp")unpO=!unpO;
+ if(a=="cfX"){cfC="";cfT=""}
  if(a=="togCl")clOpen.has(id)?clOpen.delete(id):clOpen.add(id);
  if(a=="copyTxt"){const v=t.dataset.t,old=t.innerHTML;let ok=false;try{await navigator.clipboard.writeText(v);ok=true}catch(e){}
   t.textContent=ok?"Copiato ✓":"Copia a mano: "+v;setTimeout(()=>{if(document.contains(t))t.innerHTML=old},3000);return}
@@ -871,7 +893,7 @@ document.addEventListener("click",async e=>{
  if(a=="delL"){if(t.dataset.c!="1"){t.dataset.c="1";t.textContent="Sicuro?";t.style.color="var(--warn)";return}if(p.startsWith("generi/")){const gi=p.split("/")[1];for(const c of S.capi.filter(z=>z.gid==gi)){const {gid,...r2}=c;await save("capi/"+c.id,r2)}}await del(p)}
  if(a=="togEv")evOpen=!evOpen;
  if(a=="addEv"){evOpen=false;const o={id:uid(),date:sel,type:$("#evy").value,note:val("#evt"),time:$("#evh").value};await save("events/"+o.id,o)}
- if(a=="addTy"){const nome=val("#tyn");if(!nome){err="Scrivi il nome del nuovo tipo.";render();return}const tt=[...types(),{id:"t"+uid(),nome,col:$("#tyc").value}];S.types={t:tt};await save("settings/types",{t:tt})}
+ if(a=="addTy"){const nome=val("#tyn");if(!nome){const n=$("#tyn");if(n){n.classList.add("bad");n.focus()}return}const tt=[...types(),{id:"t"+uid(),nome,col:$("#tyc").value}];S.types={t:tt};await save("settings/types",{t:tt})}
  if(a=="delTy"){if(types().length<2)return;if(t.dataset.c!="1"){t.dataset.c="1";t.textContent="Sicuro?";t.style.color="var(--warn)";return}const tt=types().filter(z=>z.id!=id);S.types={t:tt};await save("settings/types",{t:tt})}
  if(a=="togOrd"){const o=S.ordini.find(z=>z.id==id);if(o){const k=t.dataset.k;await save("ordini/"+id,{...o,[k]:!o[k],...(k=="arr"&&!o.arr?{arrTs:Date.now()}:{})})}}
  if(a=="gTog"){const w=t.dataset.w;gOpen=gOpen==w?"":w;gEdId="";gRef();return}
@@ -885,17 +907,17 @@ document.addEventListener("click",async e=>{
   S.generi=S.generi.filter(z=>z.id!=id);if(agid==id)agid="";if(egid==id)egid="";await del("generi/"+id);gRef();return}
  if(a=="editL"){editId=id;tgDel=[];gOpen="";gEdId="";if(lt=="capi")egid=(S.capi.find(z=>z.id==id)||{}).gid||""}
  if(a=="cancL"){editId=null;tgDel=[]}
- if(a=="saveL"){const x=S[lt].find(z=>z.id==id),o={...x};L[lt].f.forEach(([k])=>o[k]=val("#e-"+k));if(lt=="generi")o.nome=o.nome.toUpperCase();if(lt=="capi"){if(egid)o.gid=egid;else delete o.gid}if(!o.nome){err="Scrivi il nome.";render();return}
-  if(lt=="clienti"){o.tg=[];for(const r of document.querySelectorAll("#tgl .tgn")){const c=r.querySelector(".tc").value.trim(),m=r.querySelector(".tm").value.trim(),d=r.querySelector(".td").value.trim(),tg=r.querySelector(".tt").value.trim();if(c||m||d||tg){const g={taglia:tg};if(c)g.capo=(await rs(r.querySelector(".tc"),"capi")).nome;if(m)g.marca=(await rs(r.querySelector(".tm"),"marchi")).nome;if(d)g.desc=d;o.tg.push(g)}}}
+ if(a=="saveL"){const x=S[lt].find(z=>z.id==id),o={...x};L[lt].f.forEach(([k])=>o[k]=val("#e-"+k));if(lt=="generi")o.nome=o.nome.toUpperCase();if(lt=="capi"){if(egid)o.gid=egid;else delete o.gid}if(!o.nome){const n=$("#e-nome");if(n){n.classList.add("bad");n.placeholder="Scrivi il nome";n.focus()}return}
+  if(lt=="clienti"){o.tg=[];for(const r of document.querySelectorAll("#tgl .tgn")){const c=r.querySelector(".tc").value.trim(),m=r.querySelector(".tm").value.trim(),d=r.querySelector(".td").value.trim(),tg=r.querySelector(".tt").value.trim();if(c||m||d||tg){const g={taglia:tg};if(c){const cz=await rs(r.querySelector(".tc"),"capi");g.capo=cz.nome;g.cid=cz.id}if(m)g.marca=(await rs(r.querySelector(".tm"),"marchi")).nome;if(d)g.desc=d;o.tg.push(g)}}}
   editId=null;await save(lt+"/"+id,o);if(lt=="clienti"){for(const g of tgDel){const tid="tg_"+uid();await db.doc("trash/"+tid).set({id:tid,c:"tg",did:id,data:g,ts:Date.now(),label:[o.nome,g.capo,g.marca,g.desc,g.taglia].filter(Boolean).join(" · ")})}}tgDel=[];const K={clienti:["cid","cliente"],marchi:["mid","marchio"],capi:["pid","capo"]}[lt];
   if(K&&o.nome!=x.nome)for(const od of S.ordini)if(od[K[0]]==id||String(od[K[1]]).toLowerCase()==x.nome.toLowerCase())await save("ordini/"+od.id,{...od,[K[0]]:id,[K[1]]:o.nome})}
  if(a=="saveTel"){const od=S.ordini.find(z=>z.id==id),tel=val("#tl-"+id);if(!od||!tel){err="Scrivi il numero di telefono.";render();return}
   let c=S.clienti.find(z=>z.id==od.cid)||S.clienti.find(z=>z.nome.toLowerCase()==od.cliente.toLowerCase());
   c=c?{...c,tel}:{id:uid(),nome:od.cliente,tel,o:Date.now()};await save("clienti/"+c.id,c);await save("ordini/"+id,{...od,cid:c.id})}
- if(a=="addTodo"){const text=val("#tdx");if(!text){err="Scrivi cosa c’è da fare.";render();return}const o={id:uid(),text,done:false,ts:Date.now()};await save("todos/"+o.id,o)}
+ if(a=="addTodo"){const text=val("#tdx");if(!text){const n=$("#tdx");if(n){n.classList.add("bad");n.focus()}return}const o={id:uid(),text,done:false,ts:Date.now()};await save("todos/"+o.id,o)}
  if(a=="togTodo"){const x=S.todos.find(z=>z.id==id);if(x)await save("todos/"+id,{...x,done:!x.done})}
  if(a=="addL"){const o={id:uid(),o:Date.now()};L[lt].f.forEach(([k])=>o[k]=val("#f-"+k));if(lt=="generi")o.nome=o.nome.toUpperCase();if(lt=="capi"&&agid)o.gid=agid
-  if(!o.nome){err="Scrivi il nome.";render();return}agid="";await save(lt+"/"+o.id,o)}
+  if(!o.nome){const n=$("#f-nome");if(n){n.classList.add("bad");n.placeholder="Scrivi il nome";n.focus()}return}agid="";await save(lt+"/"+o.id,o)}
  if(a=="chgWhen"){dd.ven=!dd.ven;$("#vwhen").hidden=!dd.ven;t.textContent=dd.ven?"data e ora":"oggi";return}
  if(a=="chgDate"){const k=t.dataset.k;dd[k]=true;t.parentElement.innerHTML=`<label>${t.dataset.l||"Data"}<input id="${k}d" type="date" value="${dkey(new Date())}"></label>`;return}
  if(a=="addOrd"){const taglia=val("#ot"),date=dval("ord");
@@ -922,8 +944,10 @@ document.addEventListener("click",async e=>{
   if(val("#vc")){const cc=await rs($("#vc"),"clienti");o.cliente=cc.nome;o.cid=cc.id}
   dd.ven=false;await save("sales/"+o.id,o)}
  render();
-});
-document.addEventListener("change",e=>{const x=e.target;if(x.tagName=="SELECT"&&!x.classList.contains("vst")){if(x.id=="vpay"){const c=$("#vc");if(c)c.placeholder=x.value=="Da pagare"?"Cliente":"Cliente (facoltativo)"}const n=x.id?$("#"+x.id+"n"):x.parentElement.querySelector("input");if(n){n.hidden=x.value!="__new";if(!n.hidden)n.focus()}}});
+};
+const SUB=new Set(["sell","saveS","addOrd","edOSave","addL","saveL","addEv","addTy","addTodo","vNew","vbAdd","vnSave","archO"]);let busy=false;
+document.addEventListener("click",async e=>{const t=e.target.closest("button"),a=t&&t.dataset.a;if(a&&SUB.has(a)){if(busy){e.stopPropagation();return}busy=true;const old=t.textContent;t.disabled=true;t.textContent="Salvo…";try{await MH(e)}finally{busy=false;if(t.isConnected){t.disabled=false;t.textContent=old}}return}await MH(e)});
+document.addEventListener("change",e=>{const x=e.target;if(x.id=="cfC"||x.id=="cfT"){if(x.id=="cfC")cfC=x.value;else cfT=x.value;x.blur();render();return}if(x.tagName=="SELECT"&&!x.classList.contains("vst")){if(x.id=="vpay"){const c=$("#vc");if(c)c.placeholder=x.value=="Da pagare"?"Cliente":"Cliente (facoltativo)"}const n=x.id?$("#"+x.id+"n"):x.parentElement.querySelector("input");if(n){n.hidden=x.value!="__new";if(!n.hidden)n.focus()}}});
 document.addEventListener("input",e=>{const x=e.target;x.classList.remove("bad");if(x.id=="oc")fillTel(true);if(x.id=="otl")x.dataset.auto="0";if(x.classList.contains("pki"))pkShow(x);
  if(x.id=="lq"){lq=x.value;const p=x.selectionStart;x.blur();render();const n=$("#lq");if(n){n.focus();n.setSelectionRange(p,p)}}});
 document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("pki"))pkShow(e.target)});
